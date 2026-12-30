@@ -5,56 +5,85 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Gloss</title>
     <link rel="stylesheet" href="../lib/themes.css">
+    <link rel="stylesheet" href="../lib/entry.css">
     <link rel="stylesheet" href="popup.css">
   </head>
   <body>
-    <main class="app-shell" aria-label="Gloss">
-      <svg class="shape-bg shape-bg-arch" viewBox="0 0 304 304" aria-hidden="true">
-        <path d="M0 144.762C0 64.812 68.0527 0 152 0C235.947 0 304 64.812 304 144.762V246.095C304 278.075 276.779 304 243.2 304C233.247 304 223.853 301.722 215.56 297.685C211.335 295.627 207.119 293.372 202.885 291.107C187.986 283.136 172.866 275.048 156.327 275.048H147.673C131.134 275.048 116.014 283.136 101.115 291.107C96.881 293.372 92.665 295.627 88.44 297.685C80.1472 301.722 70.7529 304 60.8 304C27.2211 304 0 278.075 0 246.095V144.762Z" fill="currentColor"></path>
-      </svg>
-      <svg class="shape-bg shape-bg-square" viewBox="0 0 280 280" aria-hidden="true">
-        <path d="M178.73 6.2068C238.87 -19.9132 299.91 41.1269 273.79 101.267L269.47 111.207C261.5 129.577 261.5 150.417 269.47 168.787L273.79 178.727C299.91 238.867 238.87 299.907 178.73 273.787L168.79 269.467C150.42 261.497 129.58 261.497 111.21 269.467L101.27 273.787C41.1281 299.907 -19.9139 238.867 6.20706 178.727L10.5261 168.787C18.5011 150.417 18.5011 129.577 10.5261 111.207L6.20706 101.267C-19.9139 41.1269 41.1281 -19.9132 101.27 6.2068L111.21 10.5269C129.58 18.4969 150.42 18.4969 168.79 10.5269L178.73 6.2068Z" fill="currentColor"></path>
-      </svg>
+    <header class="top">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="287 272 680 680" fill="currentColor" aria-hidden="true">
+          <path d="M605 285 Q627 272 648 285 L845 399 Q851 404 845 408 L620 522 Q590 540 588 570 L588 850 Q590 877 612 890 L668 923 Q672 927 668 930 L648 941 Q627 952 606 941 Q560 908 520 885 L362 788 Q340 770 339 745 L339 460 Q341 435 362 421 Z"/>
+          <path d="M888 437 Q910 428 915 460 L915 745 Q913 770 893 781 L683 893 Q671 898 670 885 L670 583 Q672 562 688 551 Z"/>
+        </svg>
+        <h1>Gloss</h1>
+      </div>
+      <div class="segments" role="tablist" aria-label="Gloss views">
+        <button class="segment" id="tab-words" type="button" role="tab" aria-controls="words-view" aria-selected="true" data-view="words">Words</button>
+        <button class="segment" id="tab-settings" type="button" role="tab" aria-controls="settings-view" aria-selected="false" data-view="settings" tabindex="-1">Settings</button>
+      </div>
+    </header>
 
-      <header class="top-bar">
-        <div class="brand-row">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="287 272 680 680" fill="currentColor">
-              <path d="M605 285 Q627 272 648 285 L845 399 Q851 404 845 408 L620 522 Q590 540 588 570 L588 850 Q590 877 612 890 L668 923 Q672 927 668 930 L648 941 Q627 952 606 941 Q560 908 520 885 L362 788 Q340 770 339 745 L339 460 Q341 435 362 421 Z"/>
-              <path d="M888 437 Q910 428 915 460 L915 745 Q913 770 893 781 L683 893 Q671 898 670 885 L670 583 Q672 562 688 551 Z"/>
-            </svg>
-          </div>
-          <div>
-            <h1>Gloss</h1>
-            <p id="word-count">0 saved words</p>
+    <main>
+      <section class="view" id="words-view" role="tabpanel" aria-labelledby="tab-words">
+        <form class="search" id="search-form" role="search">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="2"/>
+            <path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input id="search" type="search" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Look up any word" aria-label="Look up any word" autofocus>
+        </form>
+        <div class="scroll" id="word-list"></div>
+        <div class="detail" id="detail" hidden></div>
+      </section>
+
+      <section class="view scroll" id="settings-view" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <h2 class="section">Pronunciation</h2>
+        <div class="rows">
+          <div class="row">
+            <span id="accent-label">Accent</span>
+            <div class="segments is-small" role="radiogroup" aria-labelledby="accent-label" id="accent">
+              <button class="segment" type="button" role="radio" data-accent="us">US</button>
+              <button class="segment" type="button" role="radio" data-accent="uk">UK</button>
+            </div>
           </div>
         </div>
 
-        <nav class="tabs" aria-label="Gloss views">
-          <button class="tab is-active" type="button" data-tab="bank" role="tab" aria-selected="true">Word bank</button>
-          <button class="tab" type="button" data-tab="settings" role="tab" aria-selected="false">Settings</button>
-        </nav>
-      </header>
+        <h2 class="section">Lookups</h2>
+        <div class="rows">
+          <div class="row">
+            <span id="double-label">Double-click a word to define it</span>
+            <button class="switch" type="button" role="switch" aria-labelledby="double-label" data-setting="doubleClick"></button>
+          </div>
+          <div class="row">
+            <span id="examples-label">Show example sentences</span>
+            <button class="switch" type="button" role="switch" aria-labelledby="examples-label" data-setting="showExamples"></button>
+          </div>
+        </div>
 
-      <section class="view view-bank" id="bank-view" role="tabpanel">
-        <label class="search-wrap">
-          <span class="search-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="2"></circle>
-              <path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
-            </svg>
-          </span>
-          <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search saved words">
-        </label>
-        <div class="word-list" id="word-list" aria-live="polite"></div>
-      </section>
+        <h2 class="section">Appearance</h2>
+        <div class="rows">
+          <div class="row">
+            <span id="mode-label">Light mode</span>
+            <button class="switch" type="button" role="switch" aria-labelledby="mode-label" data-setting="mode"></button>
+          </div>
+          <div class="row is-stacked">
+            <span id="theme-label">Theme</span>
+            <div class="themes" role="radiogroup" aria-labelledby="theme-label" id="themes"></div>
+          </div>
+        </div>
 
-      <section class="view view-settings" id="settings-view" role="tabpanel" hidden>
-        <div class="settings-list" id="settings-list"></div>
+        <h2 class="section">Your words</h2>
+        <div class="rows">
+          <div class="row">
+            <span id="word-count"></span>
+            <button class="g-button" id="clear" type="button">Clear all</button>
+          </div>
+        </div>
       </section>
     </main>
 
     <script src="../lib/api.js"></script>
+    <script src="../lib/entry.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

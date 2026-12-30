@@ -4,7 +4,7 @@
 
 <h1 align="center">Gloss</h1>
 
-<p align="center">A free, open-source dictionary for Chrome. Right-click any word or phrase and its definition opens beside it, slang included.</p>
+<p align="center">A free, open-source dictionary for Chrome. Right-click any word to hear it and read what it means in plain English, slang included.</p>
 
 <p align="center">
   <a href="https://github.com/InsaneX-Dev/Gloss/releases/latest"><b>Download</b></a> ·
@@ -19,8 +19,11 @@
 ## What it does
 
 - **Define without leaving the page.** Select a word or phrase, right-click, choose **Define with Gloss**. The card opens next to your selection.
-- **Slang included.** Definitions come from [Wiktionary](https://en.wiktionary.org), so newer words like *aura farming*, *clanker* and *unc* are covered. If Wiktionary has no entry, Gloss asks the [Free Dictionary API](https://dictionaryapi.dev).
-- **Word bank.** Save words from the card and find them later in the toolbar popup.
+- **Plain definitions.** Everyday words come from [Simple English Wiktionary](https://simple.wiktionary.org), written in full, simple sentences. [Open English WordNet](https://en-word.net) fills the gaps. The most useful meanings show first and the rest are one click away.
+- **Hear it.** Play a real recording in a US or UK accent, at normal or slow speed. The button shows how to say the word: *uh·**fem**·uh·ruhl*. If nobody has recorded a word, your computer's own voice reads it.
+- **Slang included.** Newer words like *aura farming*, *clanker* and *unc* are covered.
+- **Any form of a word.** Look up *ran* and Gloss explains *run*.
+- **Look up from the toolbar.** Type any word in the popup, or come back to the ones you saved.
 - **Seven themes**, each in light and dark: creative, social, luxury, wellness, dashboard, finance and fitness.
 - **Double-click to define** is there if you want it. It starts off, so selecting text while you read works as usual.
 - **Fast repeat lookups.** Definitions are cached on your computer for seven days and work offline.
@@ -42,7 +45,7 @@ To update, unzip the new release into the same folder, replacing the old files, 
 
 ## Privacy
 
-No account, no analytics, no server of its own. The only thing that leaves your browser is the word you asked to define, sent to Wiktionary or the Free Dictionary API. Your word bank, settings and cache stay in local storage on your computer. Every permission is explained in [PRIVACY.md](PRIVACY.md).
+No account, no analytics, no server of its own. The only thing that leaves your browser is the word you asked to define, sent to the open dictionaries listed in the privacy policy. Your word bank, settings and cache stay in local storage on your computer. Every permission is explained in [PRIVACY.md](PRIVACY.md).
 
 ## How it's built
 
@@ -52,9 +55,12 @@ Plain JavaScript on Manifest V3. No framework, no dependencies, no build step, s
 manifest.json            permissions, icons, entry points
 background/              service worker: right-click menu, card injection
 content/                 the definition card, drawn in a shadow root
-lib/api.js               Wiktionary and Free Dictionary lookups, cache, storage
-lib/themes*.css          the seven themes
-popup/                   toolbar popup: word bank and settings
+offscreen/               plays recordings, where a page's rules can't block them
+lib/dictionary.js        the dictionaries, pronunciation and the cache
+lib/entry.js, entry.css  the dictionary entry, shared by the card and the popup
+lib/api.js               settings and saved words
+lib/themes.css           the seven themes
+popup/                   toolbar popup: look up, saved words and settings
 assets/                  icons and shapes
 ```
 
@@ -66,7 +72,7 @@ Bug reports and pull requests are welcome. For anything bigger than a fix, open 
 
 ## Credits
 
-Definitions from [Wiktionary](https://en.wiktionary.org), available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and the [Free Dictionary API](https://dictionaryapi.dev).
+Definitions from [Simple English Wiktionary](https://simple.wiktionary.org) and [Wiktionary](https://en.wiktionary.org) (through [freedictionaryapi.com](https://freedictionaryapi.com)), available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [Open English WordNet](https://en-word.net), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recordings are by volunteers on [Wikimedia Commons](https://commons.wikimedia.org), each under the license on its file page.
 
 ## License
 

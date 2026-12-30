@@ -7,545 +7,256 @@
   globalThis.__glossContentLoaded = true;
 
   const HOST_ID = "gloss-popup";
-  const CARD_WIDTH = 320;
-  const VIEWPORT_MARGIN = 12;
-  const ESTIMATED_CARD_HEIGHT = 420;
+  const CARD_WIDTH = 360;
+  const MAX_CARD_HEIGHT = 520;
+  const COMFORTABLE_HEIGHT = 380;
+  const MARGIN = 12;
+  const GAP = 10;
   const MAX_LOOKUP_LENGTH = 50;
-
-  const SHAPES = {
-    wavySquare: {
-      viewBox: "0 0 280 280",
-      path: "M178.73 6.2068C238.87 -19.9132 299.91 41.1269 273.79 101.267L269.47 111.207C261.5 129.577 261.5 150.417 269.47 168.787L273.79 178.727C299.91 238.867 238.87 299.907 178.73 273.787L168.79 269.467C150.42 261.497 129.58 261.497 111.21 269.467L101.27 273.787C41.1281 299.907 -19.9139 238.867 6.20706 178.727L10.5261 168.787C18.5011 150.417 18.5011 129.577 10.5261 111.207L6.20706 101.267C-19.9139 41.1269 41.1281 -19.9132 101.27 6.2068L111.21 10.5269C129.58 18.4969 150.42 18.4969 168.79 10.5269L178.73 6.2068Z"
-    },
-    cloudBadge: {
-      viewBox: "0 0 320 320",
-      path: "M308.58 160C334.43 208.16 314.9 251.77 265.07 265.06C251.77 314.9 208.16 334.42 160 308.58C111.83 334.43 68.2196 314.9 54.9296 265.07C5.09958 251.77 -14.4304 208.16 11.4196 160C-14.4304 111.83 5.09958 68.2196 54.9296 54.9296C68.2196 5.09958 111.83 -14.4304 160 11.4196C208.16 -14.4304 251.77 5.09958 265.06 54.9296C314.9 68.2196 334.42 111.83 308.58 160Z"
-    }
-  };
+  const STYLES = ["lib/themes.css", "lib/entry.css", "content/content.css"];
 
   let host = null;
-  let shadow = null;
-  let currentCard = null;
-  let currentLookupId = 0;
-  let currentWord = "";
+  let card = null;
+  let view = null;
+  let anchorNode = null;
+  let anchorText = "";
+  let openId = 0;
   let selectionTimer = 0;
   let lastPointer = null;
 
-  function activeTextSelection() {
+  const { sendMessage } = GlossEntry;
+
+  /* ---------- the selection ---------- */
+
+  function inputSelection() {
     const active = document.activeElement;
     if (
-      active &&
       (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
       typeof active.selectionStart === "number" &&
-      typeof active.selectionEnd === "number" &&
       active.selectionStart !== active.selectionEnd
     ) {
       return active.value.slice(active.selectionStart, active.selectionEnd);
     }
-
     return "";
   }
 
-  function sendMessage(type, payload) {
-    return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage(Object.assign({ type }, payload || {}), (response) => {
-        const error = chrome.runtime.lastError;
-        if (error) {
-          reject(new Error(error.message));
-          return;
-        }
-        if (response && response.error) {
-          reject(new Error(response.error));
-          return;
-        }
-        resolve(response || {});
-      });
-    });
-  }
-
-  function escapeHtml(value) {
-    return String(value || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function clamp(value, min, max) {
-    return Math.min(Math.max(value, min), max);
-  }
-
-  function closeIcon() {
-    return [
-      '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">',
-      '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-linecap="round"/>',
-      "</svg>"
-    ].join("");
-  }
-
-  function shapeSvg(shapeName, className) {
-    const shape = SHAPES[shapeName];
-    if (!shape) {
-      return "";
-    }
-    return [
-      `<svg class="${className}" viewBox="${shape.viewBox}" fill="none" aria-hidden="true">`,
-      `<path d="${shape.path}" fill="currentColor"></path>`,
-      "</svg>"
-    ].join("");
-  }
-
-  function sourceLabel(source) {
-    return source === "freedictionary" ? "via Free Dictionary" : "via Wiktionary";
-  }
-
-  function getSelectedText() {
-    const inputSelection = activeTextSelection();
-    if (inputSelection) {
-      return GlossApi.normalizeLookupText(inputSelection);
-    }
-
+  function selectedText() {
     const selection = window.getSelection();
-    return GlossApi.normalizeLookupText(selection ? selection.toString() : "");
+    return GlossApi.normalizeLookupText(inputSelection() || (selection ? selection.toString() : ""));
   }
 
   function selectionRect() {
     const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) {
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
       return null;
     }
-
-    const range = selection.getRangeAt(0).cloneRange();
+    const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
-    if (rect && (rect.width || rect.height)) {
-      return rect;
-    }
-
-    const rects = range.getClientRects();
-    if (rects && rects.length) {
-      return rects[0];
-    }
-
-    return null;
+    return rect.width || rect.height ? rect : range.getClientRects()[0] || null;
   }
 
-  function fallbackPointerRect() {
-    if (!lastPointer) {
-      return null;
-    }
-
-    return {
-      left: lastPointer.x,
-      right: lastPointer.x,
-      top: lastPointer.y,
-      bottom: lastPointer.y,
-      width: 0,
-      height: 0
-    };
+  function pointRect(x, y) {
+    return { left: x, right: x, top: y, bottom: y, width: 0, height: 0 };
   }
 
-  function lookupTarget(providedText) {
-    const selectedText = getSelectedText();
-    const word = GlossApi.normalizeLookupText(providedText || selectedText);
+  /* ---------- placing the card ---------- */
 
-    if (!word || word.length > MAX_LOOKUP_LENGTH) {
-      return null;
-    }
-
-    return {
-      word,
-      rect: selectionRect() || fallbackPointerRect()
-    };
-  }
-
-  function positionHost(rect) {
-    const safeRect = rect || fallbackPointerRect() || {
-      left: window.innerWidth / 2,
-      right: window.innerWidth / 2,
-      top: window.innerHeight / 2,
-      bottom: window.innerHeight / 2,
-      width: 0,
-      height: 0
-    };
-
-    const centerX = safeRect.left + safeRect.width / 2;
-    const left = clamp(
-      centerX - CARD_WIDTH / 2,
-      VIEWPORT_MARGIN,
-      Math.max(VIEWPORT_MARGIN, window.innerWidth - CARD_WIDTH - VIEWPORT_MARGIN)
-    );
-    const hasRoomAbove = safeRect.top >= ESTIMATED_CARD_HEIGHT + VIEWPORT_MARGIN;
-    const rawTop = hasRoomAbove
-      ? safeRect.top - ESTIMATED_CARD_HEIGHT - VIEWPORT_MARGIN
-      : safeRect.bottom + VIEWPORT_MARGIN;
-    const maxTop = Math.max(
-      VIEWPORT_MARGIN,
-      window.innerHeight - ESTIMATED_CARD_HEIGHT - VIEWPORT_MARGIN
-    );
-    const top = clamp(
-      rawTop,
-      VIEWPORT_MARGIN,
-      maxTop
-    );
+  /* Below the word when it fits, above when there is more room there.
+     Anchored by the edge nearest the word, so the card grows away from it. */
+  function place(rect) {
+    const height = window.innerHeight;
+    const width = Math.min(CARD_WIDTH, window.innerWidth - MARGIN * 2);
+    const center = rect.left + rect.width / 2;
+    const left = Math.max(MARGIN, Math.min(center - width / 2, window.innerWidth - width - MARGIN));
+    /* The word can be scrolled partly out of view. The card must not follow it. */
+    const top = Math.max(0, Math.min(rect.top, height));
+    const bottom = Math.max(0, Math.min(rect.bottom, height));
+    const below = height - bottom - GAP - MARGIN;
+    const above = top - GAP - MARGIN;
+    const goAbove = below < COMFORTABLE_HEIGHT && above > below;
+    const room = goAbove ? above : below;
 
     host.style.left = `${Math.round(left)}px`;
-    host.style.top = `${Math.round(top)}px`;
+    if (room < 260) {
+      /* A very short window or frame: use all of it. */
+      host.style.top = `${MARGIN}px`;
+      host.style.setProperty("--card-room", `${Math.max(120, height - MARGIN * 2)}px`);
+    } else {
+      host.style[goAbove ? "bottom" : "top"] = `${Math.round(goAbove ? height - top + GAP : bottom + GAP)}px`;
+      host.style.setProperty("--card-room", `${Math.min(MAX_CARD_HEIGHT, Math.floor(room))}px`);
+    }
+    host.style.setProperty("--card-origin", `${Math.round(center - left)}px`);
+    card.classList.toggle("is-above", goAbove);
   }
 
-  async function getAppearance() {
+  function loadStyles(root) {
+    return Promise.all(STYLES.map((path) => new Promise((resolve) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = chrome.runtime.getURL(path);
+      link.addEventListener("load", resolve);
+      link.addEventListener("error", resolve);
+      root.appendChild(link);
+    })));
+  }
+
+  async function readSettings() {
     try {
-      const response = await sendMessage("gloss:get-settings");
-      const settings = Object.assign({}, GlossApi.DEFAULT_SETTINGS, response.settings || {});
-      return {
-        mode: settings.mode === "light" ? "light" : "dark",
-        theme: GlossApi.THEMES.includes(settings.theme) ? settings.theme : GlossApi.DEFAULT_SETTINGS.theme
-      };
+      return GlossApi.normalizeSettings((await sendMessage("gloss:get-settings")).settings);
     } catch {
-      return {
-        mode: "dark",
-        theme: GlossApi.DEFAULT_SETTINGS.theme
-      };
+      return GlossApi.normalizeSettings({});
     }
   }
 
-  async function mountHost(rect) {
-    const appearance = await getAppearance();
+  /* ---------- opening and closing ---------- */
+
+  async function open(providedText) {
+    const word = GlossApi.normalizeLookupText(providedText || selectedText());
+    if (!word || word.length > MAX_LOOKUP_LENGTH) {
+      return;
+    }
+
+    remove();
+    const id = ++openId;
+    const rect = selectionRect() ||
+      (lastPointer && pointRect(lastPointer.x, lastPointer.y)) ||
+      pointRect(window.innerWidth / 2, window.innerHeight / 3);
+    const selection = window.getSelection();
+    anchorNode = selection && selection.anchorNode;
+    anchorText = selectedText();
+
+    const settings = await readSettings();
+    if (id !== openId) {
+      return;
+    }
+
     host = document.createElement("div");
     host.id = HOST_ID;
-    host.dataset.theme = appearance.theme;
-    host.dataset.mode = appearance.mode;
-    positionHost(rect);
+    host.dataset.theme = settings.theme;
+    host.dataset.mode = settings.mode;
+    host.style.visibility = "hidden";
+    const root = host.attachShadow({ mode: "open" });
+    const styled = loadStyles(root);
 
-    shadow = host.attachShadow({ mode: "open" });
-    const themesLink = document.createElement("link");
-    themesLink.rel = "stylesheet";
-    themesLink.href = chrome.runtime.getURL("lib/themes-shadow.css");
-    shadow.appendChild(themesLink);
+    card = document.createElement("div");
+    card.className = "gloss-card";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-label", "Gloss definition");
+    card.style.display = "none";
+    root.appendChild(card);
 
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = chrome.runtime.getURL("content/content.css");
-    shadow.appendChild(link);
-
+    view = GlossEntry.mount(card, { send: sendMessage, settings, onClose: dismiss });
+    place(rect);
     document.documentElement.appendChild(host);
-    installDismissListeners();
+    listenForDismissal();
+    view.show(word);
+
+    await styled;
+    if (id === openId && host) {
+      card.style.display = "";
+      host.style.visibility = "";
+    }
   }
 
-  function cardMarkup(body) {
-    return [
-      '<article class="gloss-card" role="dialog" aria-label="Gloss definition">',
-      shapeSvg("wavySquare", "gloss-shape-accent"),
-      body,
-      "</article>"
-    ].join("");
-  }
-
-  function setCard(html) {
-    if (!shadow) {
+  function dismiss() {
+    if (!card || card.classList.contains("is-leaving")) {
       return;
     }
-
-    shadow.querySelectorAll(".gloss-card").forEach((node) => node.remove());
-    const wrapper = document.createElement("div");
-    wrapper.innerHTML = html;
-    currentCard = wrapper.firstElementChild;
-    shadow.appendChild(currentCard);
-    bindCloseButton();
-  }
-
-  function renderLoading() {
-    setCard(
-      cardMarkup([
-        '<header class="gloss-header">',
-        '<div class="gloss-title-group" aria-hidden="true">',
-        '<div class="gloss-skeleton word"></div>',
-        '<div class="gloss-skeleton short" style="margin-top: var(--space-2);"></div>',
-        "</div>",
-        '<div class="gloss-header-actions">',
-        `<button class="gloss-btn-close" type="button" aria-label="Close">${closeIcon()}</button>`,
-        "</div>",
-        "</header>",
-        '<div class="gloss-loading" aria-label="Loading definition">',
-        '<div class="gloss-skeleton medium"></div>',
-        '<div class="gloss-skeleton long"></div>',
-        '<div class="gloss-skeleton long"></div>',
-        '<div class="gloss-skeleton short"></div>',
-        "</div>",
-        '<footer class="gloss-footer">',
-        '<div class="gloss-source">Looking up definition</div>',
-        "</footer>"
-      ].join(""))
-    );
-  }
-
-  function meaningMarkup(meaning, showExamples) {
-    const pos = escapeHtml(meaning.partOfSpeech || "meaning");
-    const definitions = (meaning.definitions || [])
-      .map((definition) => {
-        const example = showExamples && definition.example
-          ? `<div class="gloss-def-example">${escapeHtml(definition.example)}</div>`
-          : "";
-
-        return [
-          '<div class="gloss-def-item">',
-          `<div class="gloss-def-text">${escapeHtml(definition.definition)}</div>`,
-          example,
-          "</div>"
-        ].join("");
-      })
-      .join("");
-
-    return [
-      '<section class="gloss-meaning-group">',
-      `<div class="gloss-pos-badge" data-pos="${pos}">${pos}</div>`,
-      `<div class="gloss-def-list">${definitions}</div>`,
-      "</section>"
-    ].join("");
-  }
-
-  function renderLoaded(data, displayWord, saved, settings) {
-    const phonetic = data.phonetic
-      ? `<div class="gloss-phonetic">${escapeHtml(data.phonetic)}</div>`
-      : "";
-    const meanings = (data.meanings || [])
-      .map((meaning) => meaningMarkup(meaning, settings.showExamples !== false))
-      .join("");
-    const savedText = saved ? "Saved \u2713" : "Save";
-
-    setCard(
-      cardMarkup([
-        '<header class="gloss-header">',
-        '<div class="gloss-title-group">',
-        `<div class="gloss-word">${escapeHtml(displayWord || data.word)}</div>`,
-        phonetic,
-        "</div>",
-        '<div class="gloss-header-actions">',
-        `<button class="gloss-btn-save" type="button" data-saved="${saved ? "true" : "false"}" ${saved ? "disabled" : ""}>`,
-        `<span class="gloss-btn-label">${savedText}</span>`,
-        "</button>",
-        `<button class="gloss-btn-close" type="button" aria-label="Close">${closeIcon()}</button>`,
-        "</div>",
-        "</header>",
-        `<div class="gloss-meanings">${meanings}</div>`,
-        '<footer class="gloss-footer">',
-        `<div class="gloss-source">${escapeHtml(sourceLabel(data.source))}</div>`,
-        "</footer>"
-      ].join(""))
-    );
-
-    const saveButton = currentCard.querySelector(".gloss-btn-save");
-    if (saveButton && !saved) {
-      saveButton.addEventListener("click", () => saveCurrentWord(saveButton, data, displayWord));
-    }
-  }
-
-  function renderError(message) {
-    const text = message && message !== "No definition found"
-      ? "Try again in a moment."
-      : "Try a shorter word or phrase.";
-
-    setCard(
-      cardMarkup([
-        '<header class="gloss-header">',
-        '<div class="gloss-title-group">',
-        '<div class="gloss-word">No definition found</div>',
-        '<div class="gloss-phonetic">Gloss could not find a match</div>',
-        "</div>",
-        '<div class="gloss-header-actions">',
-        `<button class="gloss-btn-close" type="button" aria-label="Close">${closeIcon()}</button>`,
-        "</div>",
-        "</header>",
-        '<div class="gloss-state">',
-        shapeSvg("cloudBadge", "gloss-shape-inline"),
-        `<div class="gloss-state-text">${escapeHtml(text)}</div>`,
-        "</div>",
-        '<footer class="gloss-footer">',
-        '<div class="gloss-source">Gloss</div>',
-        "</footer>"
-      ].join(""))
-    );
-  }
-
-  function bindCloseButton() {
-    const closeButton = currentCard && currentCard.querySelector(".gloss-btn-close");
-    if (closeButton) {
-      closeButton.addEventListener("click", dismissPopup);
-    }
-  }
-
-  function swapSaveLabel(button, text) {
-    const label = button.querySelector(".gloss-btn-label");
-    if (!label) {
-      return;
-    }
-
-    label.classList.add("swapping");
-    requestAnimationFrame(() => {
-      label.textContent = text;
-      requestAnimationFrame(() => {
-        label.classList.remove("swapping");
-      });
+    const leaving = card;
+    leaving.classList.add("is-leaving");
+    const finish = () => {
+      if (card === leaving) {
+        remove();
+      }
+    };
+    leaving.addEventListener("animationend", (event) => {
+      if (event.target === leaving) {
+        finish();
+      }
     });
+    window.setTimeout(finish, 220);
   }
 
-  async function saveCurrentWord(button, data, displayWord) {
-    if (button.dataset.saved === "true") {
-      return;
+  function remove() {
+    openId += 1;
+    stopListeningForDismissal();
+    if (view) {
+      view.destroy();
     }
-
-    button.disabled = true;
-    button.dataset.saved = "true";
-    swapSaveLabel(button, "Saved \u2713");
-
-    try {
-      await sendMessage("gloss:save", { data, displayWord });
-    } catch (error) {
-      button.disabled = false;
-      button.dataset.saved = "false";
-      swapSaveLabel(button, "Save");
-      console.error("[Gloss] save failed", error);
-    }
-  }
-
-  async function showDefinition(providedText) {
-    const target = lookupTarget(providedText);
-    if (!target) {
-      return;
-    }
-
-    removePopupImmediately();
-    const lookupId = ++currentLookupId;
-    currentWord = target.word;
-    await mountHost(target.rect);
-    renderLoading();
-
-    try {
-      const [lookupResponse, savedResponse, settingsResponse] = await Promise.all([
-        sendMessage("gloss:lookup", { word: target.word }),
-        sendMessage("gloss:is-saved", { word: target.word }),
-        sendMessage("gloss:get-settings")
-      ]);
-
-      if (lookupId !== currentLookupId || !host) {
-        return;
-      }
-
-      renderLoaded(
-        lookupResponse.data,
-        target.word,
-        Boolean(savedResponse.saved),
-        settingsResponse.settings || GlossApi.DEFAULT_SETTINGS
-      );
-    } catch (error) {
-      if (lookupId !== currentLookupId || !host) {
-        return;
-      }
-      renderError(error.message);
-    }
-  }
-
-  function dismissPopup() {
-    if (!host || !currentCard || currentCard.classList.contains("dismissing")) {
-      return;
-    }
-
-    currentCard.classList.add("dismissing");
-    const fallback = window.setTimeout(removePopupImmediately, 220);
-    currentCard.addEventListener(
-      "animationend",
-      () => {
-        window.clearTimeout(fallback);
-        removePopupImmediately();
-      },
-      { once: true }
-    );
-  }
-
-  function removePopupImmediately() {
-    currentLookupId += 1;
-    currentWord = "";
-    removeDismissListeners();
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
+    if (host) {
+      host.remove();
     }
     host = null;
-    shadow = null;
-    currentCard = null;
+    card = null;
+    view = null;
+    anchorNode = null;
   }
 
-  function onDocumentPointerDown(event) {
-    if (!host) {
-      return;
-    }
-
-    const path = event.composedPath ? event.composedPath() : [];
-    if (!path.includes(host)) {
-      dismissPopup();
+  function onPointerDown(event) {
+    if (host && !event.composedPath().includes(host)) {
+      dismiss();
     }
   }
 
   function onKeyDown(event) {
     if (event.key === "Escape") {
-      dismissPopup();
+      dismiss();
     }
   }
 
   function onSelectionChange() {
     window.clearTimeout(selectionTimer);
     selectionTimer = window.setTimeout(() => {
-      const selected = getSelectedText();
-      if (host && selected && selected !== currentWord) {
-        dismissPopup();
+      const text = selectedText();
+      if (host && text && text !== anchorText) {
+        dismiss();
       }
     }, 80);
   }
 
-  function installDismissListeners() {
-    document.addEventListener("pointerdown", onDocumentPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("selectionchange", onSelectionChange, true);
-    window.addEventListener("scroll", dismissPopup, true);
-    window.addEventListener("resize", dismissPopup, true);
+  /* Only a scroll that moves the word closes the card, not a carousel elsewhere. */
+  function onScroll(event) {
+    const scrolled = event.target;
+    if (scrolled === document || !anchorNode || (scrolled.contains && scrolled.contains(anchorNode))) {
+      dismiss();
+    }
   }
 
-  function removeDismissListeners() {
-    document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+  function listenForDismissal() {
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("selectionchange", onSelectionChange, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", dismiss, true);
+  }
+
+  function stopListeningForDismissal() {
+    document.removeEventListener("pointerdown", onPointerDown, true);
     document.removeEventListener("keydown", onKeyDown, true);
     document.removeEventListener("selectionchange", onSelectionChange, true);
-    window.removeEventListener("scroll", dismissPopup, true);
-    window.removeEventListener("resize", dismissPopup, true);
+    window.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("resize", dismiss, true);
     window.clearTimeout(selectionTimer);
   }
 
-  document.addEventListener(
-    "pointerdown",
-    (event) => {
-      lastPointer = { x: event.clientX, y: event.clientY };
-    },
-    true
-  );
+  /* ---------- ways in ---------- */
 
-  document.addEventListener(
-    "dblclick",
-    async () => {
-      try {
-        const response = await sendMessage("gloss:get-settings");
-        if (!response.settings || !response.settings.doubleClick) {
-          return;
-        }
-        window.setTimeout(() => showDefinition(), 0);
-      } catch (error) {
-        console.error("[Gloss] double-click setting read failed", error);
-      }
-    },
-    true
-  );
+  document.addEventListener("pointerdown", (event) => {
+    lastPointer = { x: event.clientX, y: event.clientY };
+  }, true);
 
-  chrome.runtime.onMessage.addListener((message) => {
-    if (!message || message.type !== "gloss:context-lookup") {
+  document.addEventListener("dblclick", async (event) => {
+    if (host && event.composedPath().includes(host)) {
       return;
     }
-    showDefinition(message.text);
+    if ((await readSettings()).doubleClick) {
+      open();
+    }
+  }, true);
+
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message && message.type === "gloss:context-lookup") {
+      open(message.text);
+    }
   });
 })();

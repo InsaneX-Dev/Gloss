@@ -1,12 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Gloss",
-  "version": "1.0.0",
-  "description": "Instant definitions + slang coverage, everywhere you read.",
-  "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
+  "version": "2.0.0",
+  "description": "Plain definitions, pronunciation and slang for any word, right beside where you're reading.",
+  "permissions": ["contextMenus", "storage", "activeTab", "scripting", "offscreen", "tts"],
   "host_permissions": [
-    "https://en.wiktionary.org/*",
-    "https://api.dictionaryapi.dev/*"
+    "https://simple.wiktionary.org/*",
+    "https://en-word.net/*",
+    "https://freedictionaryapi.com/*",
+    "https://en.wiktionary.org/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js"
@@ -14,7 +16,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["lib/api.js", "content/content.js"],
+      "js": ["lib/api.js", "lib/entry.js", "content/content.js"],
       "all_frames": true,
       "match_about_blank": true,
       "run_at": "document_idle"
@@ -38,13 +40,9 @@
   },
   "web_accessible_resources": [
     {
-      "resources": [
-        "content/content.css",
-        "lib/themes-shadow.css",
-        "assets/m3-expressive-shapes.svg",
-        "assets/icons/icon.svg"
-      ],
+      "resources": ["lib/themes.css", "lib/entry.css", "content/content.css"],
       "matches": ["<all_urls>"]
     }
-  ]
+  ],
+  "minimum_chrome_version": "116"
 }

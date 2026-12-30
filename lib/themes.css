@@ -1,6 +1,7 @@
-﻿/* Shared Material 3 Expressive color themes for Gloss. Structural tokens stay in each surface CSS. */
+/* Shared Material 3 Expressive color themes for Gloss. Used by the popup and, through :host, by the card. */
 
-[data-theme="creative"] {
+[data-theme="creative"],
+:host([data-theme="creative"]) {
   --color-primary: #DACDFF;
   --color-on-primary: #4D4078;
   --color-primary-container: #CDBDFF;
@@ -50,7 +51,8 @@
   color-scheme: dark;
 }
 
-[data-theme="creative"][data-mode="light"] {
+[data-theme="creative"][data-mode="light"],
+:host([data-theme="creative"][data-mode="light"]) {
   --color-primary: #6551A6;
   --color-on-primary: #FDF7FF;
   --color-primary-container: #C8B7FF;
@@ -100,7 +102,8 @@
   color-scheme: light;
 }
 
-[data-theme="social"] {
+[data-theme="social"],
+:host([data-theme="social"]) {
   --color-primary: #FFB8AE;
   --color-on-primary: #6D2F28;
   --color-primary-container: #FDA499;
@@ -150,7 +153,8 @@
   color-scheme: dark;
 }
 
-[data-theme="social"][data-mode="light"] {
+[data-theme="social"][data-mode="light"],
+:host([data-theme="social"][data-mode="light"]) {
   --color-primary: #9D4239;
   --color-on-primary: #FFF7F6;
   --color-primary-container: #FFACA1;
@@ -200,7 +204,8 @@
   color-scheme: light;
 }
 
-[data-theme="luxury"] {
+[data-theme="luxury"],
+:host([data-theme="luxury"]) {
   --color-primary: #DDC487;
   --color-on-primary: #4E3E0E;
   --color-primary-container: #62501F;
@@ -250,7 +255,8 @@
   color-scheme: dark;
 }
 
-[data-theme="luxury"][data-mode="light"] {
+[data-theme="luxury"][data-mode="light"],
+:host([data-theme="luxury"][data-mode="light"]) {
   --color-primary: #725C1B;
   --color-on-primary: #FFF8EF;
   --color-primary-container: #FEE090;
@@ -300,7 +306,8 @@
   color-scheme: light;
 }
 
-[data-theme="wellness"] {
+[data-theme="wellness"],
+:host([data-theme="wellness"]) {
   --color-primary: #A9D0AC;
   --color-on-primary: #26472D;
   --color-primary-container: #385A3E;
@@ -350,7 +357,8 @@
   color-scheme: dark;
 }
 
-[data-theme="wellness"][data-mode="light"] {
+[data-theme="wellness"][data-mode="light"],
+:host([data-theme="wellness"][data-mode="light"]) {
   --color-primary: #3B6944;
   --color-on-primary: #E8FFE7;
   --color-primary-container: #BCEFC1;
@@ -400,7 +408,8 @@
   color-scheme: light;
 }
 
-[data-theme="dashboard"] {
+[data-theme="dashboard"],
+:host([data-theme="dashboard"]) {
   --color-primary: #B7C6EE;
   --color-on-primary: #314060;
   --color-primary-container: #445274;
@@ -450,7 +459,8 @@
   color-scheme: dark;
 }
 
-[data-theme="dashboard"][data-mode="light"] {
+[data-theme="dashboard"][data-mode="light"],
+:host([data-theme="dashboard"][data-mode="light"]) {
   --color-primary: #4B5E8B;
   --color-on-primary: #F9F8FF;
   --color-primary-container: #B2C6F9;
@@ -500,7 +510,8 @@
   color-scheme: light;
 }
 
-[data-theme="finance"] {
+[data-theme="finance"],
+:host([data-theme="finance"]) {
   --color-primary: #B4C7ED;
   --color-on-primary: #2E4060;
   --color-primary-container: #415373;
@@ -550,7 +561,8 @@
   color-scheme: dark;
 }
 
-[data-theme="finance"][data-mode="light"] {
+[data-theme="finance"][data-mode="light"],
+:host([data-theme="finance"][data-mode="light"]) {
   --color-primary: #475F8A;
   --color-on-primary: #F8F8FF;
   --color-primary-container: #ABC4F5;
@@ -600,7 +612,8 @@
   color-scheme: light;
 }
 
-[data-theme="fitness"] {
+[data-theme="fitness"],
+:host([data-theme="fitness"]) {
   --color-primary: #C7FA44;
   --color-on-primary: #455D00;
   --color-primary-container: #9ECE0C;
@@ -650,7 +663,8 @@
   color-scheme: dark;
 }
 
-[data-theme="fitness"][data-mode="light"] {
+[data-theme="fitness"][data-mode="light"],
+:host([data-theme="fitness"][data-mode="light"]) {
   --color-primary: #526D00;
   --color-on-primary: #FFFFFF;
   --color-primary-container: #C7FA44;

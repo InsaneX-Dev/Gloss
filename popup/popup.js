@@ -1,473 +1,294 @@
 (function initGlossPopup() {
   "use strict";
 
-  const SHAPES = {
-    cloudBadge: {
-      viewBox: "0 0 320 320",
-      path: "M308.58 160C334.43 208.16 314.9 251.77 265.07 265.06C251.77 314.9 208.16 334.42 160 308.58C111.83 334.43 68.2196 314.9 54.9296 265.07C5.09958 251.77 -14.4304 208.16 11.4196 160C-14.4304 111.83 5.09958 68.2196 54.9296 54.9296C68.2196 5.09958 111.83 -14.4304 160 11.4196C208.16 -14.4304 251.77 5.09958 265.06 54.9296C314.9 68.2196 334.42 111.83 308.58 160Z"
-    },
-    daisy: {
-      viewBox: "0 0 320 320",
-      path: "M174.939 84.9487C197.479 -28.3163 122.549 -28.3163 145.079 84.9487C122.549 -28.3163 53.3257 0.3508 117.489 96.3788C53.3257 0.3508 0.350739 53.3288 96.3787 117.489C0.350739 53.3288 -28.3163 122.549 84.9487 145.069C-28.3163 122.539 -28.3163 197.459 84.9487 174.929C-28.3163 197.459 0.364738 266.669 96.3787 202.509C0.364738 266.669 53.3387 319.649 117.489 223.619C53.3257 319.629 122.549 348.299 145.069 235.049C122.539 348.319 197.459 348.319 174.929 235.049C197.459 348.319 266.669 319.629 202.509 223.619C266.669 319.629 319.649 266.659 223.619 202.509C319.629 266.669 348.299 197.449 235.049 174.929C348.319 197.459 348.319 122.539 235.049 145.069C348.319 122.539 319.629 53.3288 223.619 117.489C319.629 53.3288 266.659 0.3508 202.509 96.3788C266.669 0.364799 197.449 -28.3033 174.929 84.9487H174.939Z"
-    }
-  };
-  const THEME_OPTIONS = [
-    { id: "creative", label: "creative" },
-    { id: "social", label: "social" },
-    { id: "luxury", label: "luxury" },
-    { id: "wellness", label: "wellness" },
-    { id: "dashboard", label: "dashboard" },
-    { id: "finance", label: "finance" },
-    { id: "fitness", label: "fitness" }
-  ];
+  const { escapeHtml, icon, sendMessage } = GlossEntry;
+  const TRY_WORDS = ["serendipity", "ubiquitous", "aura farming"];
 
-  const state = {
-    activeTab: "bank",
-    words: [],
-    query: "",
-    expandedId: null,
-    revealedId: null,
-    settings: Object.assign({}, GlossApi.DEFAULT_SETTINGS),
-    clearArmed: false,
-    clearTimer: 0
-  };
-
+  const root = document.documentElement;
+  const byId = (id) => document.getElementById(id);
   const els = {
-    root: document.documentElement,
-    wordCount: document.getElementById("word-count"),
-    tabs: Array.from(document.querySelectorAll(".tab")),
-    bankView: document.getElementById("bank-view"),
-    settingsView: document.getElementById("settings-view"),
-    search: document.getElementById("search"),
-    wordList: document.getElementById("word-list"),
-    settingsList: document.getElementById("settings-list")
+    tabs: Array.from(document.querySelectorAll("[role='tab']")),
+    views: { words: byId("words-view"), settings: byId("settings-view") },
+    form: byId("search-form"),
+    search: byId("search"),
+    list: byId("word-list"),
+    detail: byId("detail"),
+    accent: byId("accent"),
+    themes: byId("themes"),
+    count: byId("word-count"),
+    clear: byId("clear")
   };
 
-  function escapeHtml(value) {
-    return String(value || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
+  let words = [];
+  let settings = GlossApi.normalizeSettings({});
+  let clearTimer = 0;
+  let playing = 0;
 
-  function escapeAttribute(value) {
-    return escapeHtml(value).replace(/`/g, "&#96;");
-  }
+  const entry = GlossEntry.mount(els.detail, { send: sendMessage, settings, onBack: closeDetail });
 
-  function shapeSvg(name, className) {
-    const shape = SHAPES[name];
-    if (!shape) {
-      return "";
-    }
-    return [
-      `<svg class="${className}" viewBox="${shape.viewBox}" aria-hidden="true">`,
-      `<path d="${shape.path}" fill="currentColor"></path>`,
-      "</svg>"
-    ].join("");
-  }
+  /* ---------- moving around ---------- */
 
-  function formatDate(timestamp) {
-    if (!timestamp) {
-      return "";
-    }
-    return new Intl.DateTimeFormat(undefined, {
-      month: "numeric",
-      day: "numeric",
-      year: "2-digit"
-    }).format(new Date(timestamp));
-  }
-
-  function displayWord(entry) {
-    return entry.displayWord || entry.word;
-  }
-
-  function firstMeaning(entry) {
-    return (entry.meanings && entry.meanings[0]) || {
-      partOfSpeech: "meaning",
-      definitions: []
-    };
-  }
-
-  function firstDefinition(entry) {
-    const meaning = firstMeaning(entry);
-    return (meaning.definitions && meaning.definitions[0]) || {
-      definition: "No stored definition",
-      example: null
-    };
-  }
-
-  function wordMatches(entry, query) {
-    if (!query) {
-      return true;
-    }
-
-    const haystack = [
-      displayWord(entry),
-      entry.word,
-      entry.source,
-      ...(entry.meanings || []).flatMap((meaning) => [
-        meaning.partOfSpeech,
-        ...(meaning.definitions || []).flatMap((definition) => [
-          definition.definition,
-          definition.example
-        ])
-      ])
-    ]
-      .join(" ")
-      .toLowerCase();
-
-    return haystack.includes(query.toLowerCase());
-  }
-
-  function applyAppearance() {
-    els.root.dataset.theme = GlossApi.THEMES.includes(state.settings.theme)
-      ? state.settings.theme
-      : GlossApi.DEFAULT_SETTINGS.theme;
-
-    if (state.settings.mode === "light") {
-      els.root.dataset.mode = "light";
-    } else {
-      delete els.root.dataset.mode;
-    }
-  }
-
-  function renderTabs() {
+  function selectTab(name, focus) {
     els.tabs.forEach((tab) => {
-      const active = tab.dataset.tab === state.activeTab;
-      tab.classList.toggle("is-active", active);
+      const active = tab.dataset.view === name;
       tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      if (active && focus) {
+        tab.focus();
+      }
     });
-
-    els.bankView.hidden = state.activeTab !== "bank";
-    els.settingsView.hidden = state.activeTab !== "settings";
+    Object.entries(els.views).forEach(([key, view]) => {
+      view.hidden = key !== name;
+    });
+    disarmClear();
   }
 
-  function renderWordCount() {
-    const count = state.words.length;
-    els.wordCount.textContent = count === 1 ? "1 saved word" : `${count} saved words`;
+  function openDetail(word, stored) {
+    if (!GlossApi.normalizeLookupText(word)) {
+      return;
+    }
+    els.list.hidden = true;
+    els.detail.hidden = false;
+    entry.reset();
+    entry.show(word, stored);
   }
 
-  function renderEmptyState(kind) {
-    const title = kind === "search" ? "No matching words" : "No words saved yet";
-    const text = kind === "search" ? "Try a different search." : "Right-click any word to start.";
-    const shape = kind === "search" ? "cloudBadge" : "daisy";
-
-    els.wordList.innerHTML = [
-      '<div class="empty-state">',
-      shapeSvg(shape, "empty-shape"),
-      `<p class="empty-title">${title}</p>`,
-      `<p class="empty-text">${text}</p>`,
-      "</div>"
-    ].join("");
+  function closeDetail() {
+    entry.destroy();
+    els.detail.hidden = true;
+    els.list.hidden = false;
+    renderWords();
+    els.search.focus();
+    els.search.select();
   }
 
-  function renderWordItem(entry) {
-    const meaning = firstMeaning(entry);
-    const definition = firstDefinition(entry);
-    const pos = (meaning.partOfSpeech || "meaning").toLowerCase();
-    const expanded = state.expandedId === entry.id;
-    const revealed = state.revealedId === entry.id;
-    const example = expanded && state.settings.showExamples && definition.example
-      ? `<em>${escapeHtml(definition.example)}</em>`
-      : "";
-    const expandedMarkup = expanded
-      ? [
-        '<div class="expanded-definition">',
-        `<p>${escapeHtml(definition.definition)}</p>`,
-        example,
-        "</div>"
-      ].join("")
-      : "";
+  /* ---------- the word bank ---------- */
 
+  function firstDefinition(item) {
+    const group = (item.meanings || [])[0];
+    const sense = group && (group.definitions || [])[0];
+    return sense ? sense.definition : "";
+  }
+
+  function matching(query) {
+    const needle = query.toLowerCase();
+    const inWord = words.filter((item) => item.word.includes(needle));
+    const inMeaning = words.filter((item) => !inWord.includes(item) &&
+      (item.meanings || []).some((group) => (group.definitions || [])
+        .some((sense) => String(sense.definition).toLowerCase().includes(needle))));
+    return inWord.concat(inMeaning);
+  }
+
+  function rowMarkup(item) {
+    const word = escapeHtml(item.displayWord || item.word);
     return [
-      `<div class="word-shell${revealed ? " revealed" : ""}" data-id="${escapeAttribute(entry.id)}">`,
-      `<button class="remove-action" type="button" data-remove="${escapeAttribute(entry.id)}">Remove</button>`,
-      `<button class="word-card" type="button" data-expand="${escapeAttribute(entry.id)}">`,
-      '<span class="word-main">',
-      '<span class="word-meta">',
-      `<span class="word-title">${escapeHtml(displayWord(entry))}</span>`,
-      `<span class="pos-badge" data-pos="${escapeAttribute(pos)}">${escapeHtml(pos)}</span>`,
-      "</span>",
-      `<span class="word-date">${escapeHtml(formatDate(entry.savedAt))}</span>`,
-      "</span>",
-      expandedMarkup,
-      "</button>",
-      "</div>"
+      `<li class="word-row" data-id="${escapeHtml(item.id)}">`,
+      `<button class="word-open" type="button"><strong>${word}</strong><span>${escapeHtml(firstDefinition(item))}</span></button>`,
+      `<button class="g-button is-icon word-listen" type="button" aria-label="Listen to ${word}">${icon("speaker")}</button>`,
+      "</li>"
     ].join("");
   }
 
   function renderWords() {
-    const filtered = state.words.filter((entry) => wordMatches(entry, state.query));
+    const query = GlossApi.normalizeLookupText(els.search.value);
+    const found = query ? matching(query) : words;
+    const lookup = query
+      ? `<button class="g-button is-tonal look-up" type="button">Look up “${escapeHtml(query)}”</button>`
+      : "";
 
-    if (!state.words.length) {
-      renderEmptyState("empty");
+    if (!words.length && !query) {
+      els.list.innerHTML = [
+        '<div class="empty">',
+        '<div class="empty-seal" aria-hidden="true"></div>',
+        "<h2>Save words worth keeping</h2>",
+        "<p>Right-click a word on any page and choose Define with Gloss, or start with one of these.</p>",
+        `<div class="g-similar">${TRY_WORDS.map((word) => `<button class="g-chip" type="button" data-try="${word}">${word}</button>`).join("")}</div>`,
+        "</div>"
+      ].join("");
       return;
     }
 
-    if (!filtered.length) {
-      renderEmptyState("search");
-      return;
-    }
+    els.list.innerHTML = [
+      lookup,
+      found.length ? `<h2 class="section">${query ? "In your words" : "Your words"}</h2>` : "",
+      found.length ? `<ul class="rows">${found.map(rowMarkup).join("")}</ul>` : ""
+    ].join("");
+  }
 
-    els.wordList.innerHTML = filtered.map(renderWordItem).join("");
-    bindWordRows();
+  async function listenTo(row, item) {
+    const id = ++playing;
+    els.list.querySelectorAll(".is-playing").forEach((other) => other.classList.remove("is-playing"));
+    row.classList.add("is-playing");
+    try {
+      await sendMessage("gloss:pronounce", { word: item.displayWord || item.word, recordings: item.recordings });
+    } catch (error) {
+      console.warn("[Gloss] could not play", error);
+    } finally {
+      if (id === playing) {
+        row.classList.remove("is-playing");
+      }
+    }
+  }
+
+  /* ---------- settings ---------- */
+
+  function buildThemes() {
+    els.themes.innerHTML = GlossApi.THEMES
+      .map((theme) => [
+        `<button class="theme" type="button" role="radio" data-choose="${theme}">`,
+        `<span class="theme-seal" data-theme="${theme}" aria-hidden="true"><i></i></span>`,
+        `<span>${theme.charAt(0).toUpperCase()}${theme.slice(1)}</span>`,
+        "</button>"
+      ].join(""))
+      .join("");
+  }
+
+  function setChecked(elements, isChecked) {
+    elements.forEach((element) => {
+      const checked = isChecked(element);
+      element.setAttribute("aria-checked", String(checked));
+      if (element.getAttribute("role") === "radio") {
+        element.tabIndex = checked ? 0 : -1;
+      }
+    });
   }
 
   function renderSettings() {
-    const rows = [
-      {
-        key: "doubleClick",
-        label: "Double-click to define",
-        checked: state.settings.doubleClick
-      },
-      {
-        key: "showExamples",
-        label: "Show examples in popup",
-        checked: state.settings.showExamples
-      },
-      {
-        key: "mode",
-        label: "Light mode",
-        checked: state.settings.mode === "light"
-      }
-    ];
-    const modeAttribute = state.settings.mode === "light" ? ' data-mode="light"' : "";
-    const themeOptions = THEME_OPTIONS.map((theme) => {
-      const selected = state.settings.theme === theme.id;
-      return [
-        `<button class="theme-option${selected ? " is-selected" : ""}" type="button" data-setting-theme="${theme.id}" data-theme="${theme.id}"${modeAttribute} aria-pressed="${selected ? "true" : "false"}">`,
-        '<span class="theme-swatch" aria-hidden="true">',
-        '<span></span><span></span><span></span>',
-        "</span>",
-        `<span class="theme-name">${theme.label}</span>`,
-        "</button>"
-      ].join("");
-    }).join("");
-
-    els.settingsList.innerHTML = [
-      ...rows.map((row) => [
-        '<div class="setting-row">',
-        '<span class="setting-copy">',
-        `<span class="setting-title">${row.label}</span>`,
-        "</span>",
-        `<button class="switch" type="button" role="switch" aria-label="${row.label}" aria-checked="${row.checked ? "true" : "false"}" data-setting="${row.key}"></button>`,
-        "</div>"
-      ].join("")),
-      '<div class="theme-panel">',
-      '<div class="setting-copy">',
-      '<span class="setting-title">Theme</span>',
-      '<span class="setting-text">Applies to the toolbar and definition popup.</span>',
-      "</div>",
-      `<div class="theme-grid">${themeOptions}</div>`,
-      "</div>",
-      `<button class="clear-button${state.clearArmed ? " is-confirming" : ""}" type="button" ${state.words.length ? "" : "disabled"}>${state.clearArmed ? "Confirm clear all" : "Clear all saved words"}</button>`
-    ].join("");
-
-    els.settingsList.querySelectorAll(".switch").forEach((button) => {
-      button.addEventListener("click", () => toggleSetting(button.dataset.setting));
+    root.dataset.theme = settings.theme;
+    root.dataset.mode = settings.mode;
+    entry.setSettings(settings);
+    setChecked(els.accent.querySelectorAll("[data-accent]"), (item) => item.dataset.accent === settings.accent);
+    setChecked(els.themes.querySelectorAll("[data-choose]"), (item) => item.dataset.choose === settings.theme);
+    els.themes.querySelectorAll(".theme-seal").forEach((seal) => {
+      seal.dataset.mode = settings.mode;
     });
-
-    const clearButton = els.settingsList.querySelector(".clear-button");
-    if (clearButton) {
-      clearButton.addEventListener("click", clearWords);
-    }
-
-    els.settingsList.querySelectorAll("[data-setting-theme]").forEach((button) => {
-      button.addEventListener("click", () => setTheme(button.dataset.settingTheme));
-    });
+    setChecked(document.querySelectorAll("[data-setting]"), (item) => (item.dataset.setting === "mode"
+      ? settings.mode === "light"
+      : settings[item.dataset.setting]));
   }
 
-  function render() {
-    applyAppearance();
-    renderTabs();
-    renderWordCount();
-    renderWords();
+  function renderCount() {
+    els.count.textContent = words.length === 1 ? "1 saved word" : `${words.length} saved words`;
+    els.clear.disabled = !words.length;
+  }
+
+  async function change(next) {
+    settings = await GlossApi.setSettings(next);
     renderSettings();
   }
 
-  function hideAllRevealedExcept(id) {
-    state.revealedId = id;
-    document.querySelectorAll(".word-shell").forEach((shell) => {
-      shell.classList.toggle("revealed", shell.dataset.id === id);
-    });
-  }
-
-  function bindWordRows() {
-    els.wordList.querySelectorAll(".word-shell").forEach((shell) => {
-      const card = shell.querySelector(".word-card");
-      const removeButton = shell.querySelector(".remove-action");
-      let startX = 0;
-      let suppressClick = false;
-      let longPressTimer = 0;
-
-      card.addEventListener("pointerdown", (event) => {
-        startX = event.clientX;
-        suppressClick = false;
-        window.clearTimeout(longPressTimer);
-        longPressTimer = window.setTimeout(() => {
-          suppressClick = true;
-          hideAllRevealedExcept(shell.dataset.id);
-        }, 440);
-
-        if (card.setPointerCapture) {
-          card.setPointerCapture(event.pointerId);
-        }
-      });
-
-      card.addEventListener("pointermove", (event) => {
-        const deltaX = event.clientX - startX;
-        if (deltaX > 42) {
-          suppressClick = true;
-          hideAllRevealedExcept(shell.dataset.id);
-        } else if (deltaX < -24 && state.revealedId === shell.dataset.id) {
-          suppressClick = true;
-          hideAllRevealedExcept(null);
-        }
-      });
-
-      card.addEventListener("pointerup", () => {
-        window.clearTimeout(longPressTimer);
-        window.setTimeout(() => {
-          suppressClick = false;
-        }, 0);
-      });
-
-      card.addEventListener("pointercancel", () => {
-        window.clearTimeout(longPressTimer);
-      });
-
-      card.addEventListener("click", (event) => {
-        if (suppressClick) {
-          event.preventDefault();
-          return;
-        }
-        state.expandedId = state.expandedId === shell.dataset.id ? null : shell.dataset.id;
-        state.revealedId = null;
-        renderWords();
-      });
-
-      removeButton.addEventListener("click", () => removeWord(shell.dataset.id, shell));
-    });
-  }
-
-  async function removeWord(id, shell) {
-    if (!id || !shell) {
-      return;
-    }
-
-    shell.style.maxHeight = `${shell.scrollHeight}px`;
-    shell.classList.add("removing");
-    requestAnimationFrame(() => {
-      shell.style.maxHeight = "0px";
-    });
-
-    window.setTimeout(async () => {
-      await GlossApi.removeWord(id);
-      state.words = state.words.filter((entry) => entry.id !== id);
-      if (state.expandedId === id) {
-        state.expandedId = null;
-      }
-      if (state.revealedId === id) {
-        state.revealedId = null;
-      }
-      render();
-    }, 220);
-  }
-
-  async function toggleSetting(key) {
-    const next = {};
-
-    if (key === "mode") {
-      next.mode = state.settings.mode === "light" ? "dark" : "light";
-    } else if (key === "doubleClick") {
-      next.doubleClick = !state.settings.doubleClick;
-    } else if (key === "showExamples") {
-      next.showExamples = !state.settings.showExamples;
-    }
-
-    state.settings = await GlossApi.setSettings(next);
-    render();
-  }
-
-  async function setTheme(theme) {
-    if (!GlossApi.THEMES.includes(theme) || theme === state.settings.theme) {
-      return;
-    }
-
-    state.settings = await GlossApi.setSettings({ theme });
-    render();
+  function disarmClear() {
+    window.clearTimeout(clearTimer);
+    els.clear.classList.remove("is-armed");
+    els.clear.textContent = "Clear all";
   }
 
   async function clearWords() {
-    if (!state.words.length) {
+    if (!els.clear.classList.contains("is-armed")) {
+      els.clear.classList.add("is-armed");
+      els.clear.textContent = `Delete ${words.length === 1 ? "1 word" : `${words.length} words`}?`;
+      clearTimer = window.setTimeout(disarmClear, 5000);
       return;
     }
-
-    if (!state.clearArmed) {
-      state.clearArmed = true;
-      window.clearTimeout(state.clearTimer);
-      state.clearTimer = window.setTimeout(() => {
-        state.clearArmed = false;
-        renderSettings();
-      }, 4200);
-      renderSettings();
-      return;
-    }
-
-    window.clearTimeout(state.clearTimer);
-    state.clearArmed = false;
+    disarmClear();
     await GlossApi.clearBank();
-    state.words = [];
-    state.expandedId = null;
-    state.revealedId = null;
-    render();
   }
 
-  async function load() {
-    const [bank, settings] = await Promise.all([
-      GlossApi.getBank(),
-      GlossApi.getSettings()
-    ]);
-    state.words = bank.words;
-    state.settings = settings;
-    render();
-  }
-
-  els.tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      state.activeTab = tab.dataset.tab;
-      state.revealedId = null;
-      render();
+  /* Arrow keys move inside tabs and radio groups. */
+  function rove(group, selector, choose) {
+    group.addEventListener("keydown", (event) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+      const items = Array.from(group.querySelectorAll(selector));
+      const index = items.indexOf(document.activeElement);
+      if (!step || index < 0) {
+        return;
+      }
+      event.preventDefault();
+      const next = items[(index + step + items.length) % items.length];
+      next.focus();
+      choose(next);
     });
-  });
+  }
+
+  /* ---------- wiring ---------- */
+
+  els.tabs.forEach((tab) => tab.addEventListener("click", () => selectTab(tab.dataset.view)));
+  rove(els.tabs[0].parentElement, "[role='tab']", (tab) => selectTab(tab.dataset.view, true));
 
   els.search.addEventListener("input", () => {
-    state.query = els.search.value.trim();
-    state.expandedId = null;
-    state.revealedId = null;
+    if (!els.detail.hidden) {
+      entry.destroy();
+      els.detail.hidden = true;
+      els.list.hidden = false;
+    }
     renderWords();
   });
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") {
+  els.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    openDetail(els.search.value);
+  });
+
+  els.list.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) {
       return;
     }
-
-    if (changes[GlossApi.BANK_KEY]) {
-      state.words = (changes[GlossApi.BANK_KEY].newValue || { words: [] }).words || [];
-      render();
+    if (button.dataset.try) {
+      openDetail(button.dataset.try);
+      return;
     }
-
-    if (changes[GlossApi.SETTINGS_KEY]) {
-      state.settings = GlossApi.normalizeSettings(changes[GlossApi.SETTINGS_KEY].newValue || {});
-      render();
+    if (button.classList.contains("look-up")) {
+      openDetail(els.search.value);
+      return;
+    }
+    const row = button.closest(".word-row");
+    const item = words.find((candidate) => candidate.id === row.dataset.id);
+    if (button.classList.contains("word-listen")) {
+      listenTo(row, item);
+    } else {
+      openDetail(item.displayWord || item.word, item);
     }
   });
 
-  load().catch((error) => {
-    console.error("[Gloss] popup failed to load", error);
-    render();
+  document.querySelectorAll("[data-setting]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.setting;
+      change(key === "mode"
+        ? { mode: settings.mode === "light" ? "dark" : "light" }
+        : { [key]: !settings[key] });
+    });
   });
+
+  const chooseAccent = (button) => button && change({ accent: button.dataset.accent });
+  els.accent.addEventListener("click", (event) => chooseAccent(event.target.closest("[data-accent]")));
+  rove(els.accent, "[data-accent]", chooseAccent);
+
+  const chooseTheme = (button) => button && change({ theme: button.dataset.choose });
+  els.themes.addEventListener("click", (event) => chooseTheme(event.target.closest("[data-choose]")));
+  rove(els.themes, "[data-choose]", chooseTheme);
+
+  els.clear.addEventListener("click", clearWords);
+
+  chrome.storage.onChanged.addListener(async (changes, area) => {
+    if (area === "local" && changes[GlossApi.BANK_KEY]) {
+      words = (await GlossApi.getBank()).words;
+      renderCount();
+      if (els.detail.hidden) {
+        renderWords();
+      }
+    }
+  });
+
+  async function load() {
+    buildThemes();
+    const [bank, stored] = await Promise.all([GlossApi.getBank(), GlossApi.getSettings()]);
+    words = bank.words;
+    settings = stored;
+    renderSettings();
+    renderCount();
+    renderWords();
+  }
+
+  load().catch((error) => console.error("[Gloss] popup failed to load", error));
 })();
