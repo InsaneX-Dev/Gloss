@@ -31,7 +31,7 @@ The website has its own record in `docs/DESIGN.md`. This one covers the card and
 
 **Tokens** `lib/entry.css` (shape, space, motion), `lib/themes.css` (color)
 
-**Order of meanings** Simple English first. Two senses of the first part of speech, one of each other, slang always visible, the rest behind "Show more".
+**Order of meanings** Google's order. Two senses of the first part of speech, one of each other, slang always visible, the rest behind "Show more".
 
 **Calm path** Reduced motion: no turning, morphing or travel. The seal still changes shape and the status line still says what is playing. State is never color alone.
 

@@ -49,31 +49,59 @@ async function playRecording(url, slow) {
   }
 }
 
-/* The computer's own voice, for words nobody has recorded yet. */
-function speak(word, accent, slow) {
+/* Chrome and Edge come with natural voices of their own. The older voices in
+   Windows sound robotic, so they are only the last resort. */
+async function findVoice(accent) {
+  const lang = accent === "uk" ? "en-GB" : "en-US";
+  const voices = (await chrome.tts.getVoices()).filter((voice) => voice.lang === lang);
+  return voices.find((voice) => /\bNatural\b/i.test(voice.voiceName)) ||
+    voices.find((voice) => /^Google .*(?:Female|US English)/.test(voice.voiceName)) ||
+    voices.find((voice) => /^Google /.test(voice.voiceName)) ||
+    null;
+}
+
+const VOICE_START_TIMEOUT_MS = 5000;
+
+function speak(word, accent, slow, voice) {
   return new Promise((resolve, reject) => {
-    chrome.tts.speak(word, {
+    const timer = setTimeout(() => {
+      chrome.tts.stop();
+      reject(new Error("The voice did not start"));
+    }, VOICE_START_TIMEOUT_MS);
+    chrome.tts.speak(word, Object.assign({
       lang: accent === "uk" ? "en-GB" : "en-US",
       rate: slow ? 0.5 : 0.9,
       onEvent: (event) => {
+        clearTimeout(timer);
         if (["end", "interrupted", "cancelled"].includes(event.type)) {
           resolve();
         } else if (event.type === "error") {
           reject(new Error(event.errorMessage || "No voice available"));
         }
       }
-    }, () => {
+    }, voice ? { voiceName: voice.voiceName } : {}), () => {
       if (chrome.runtime.lastError) {
+        clearTimeout(timer);
         reject(new Error(chrome.runtime.lastError.message));
       }
     });
   });
 }
 
-async function findRecording(message) {
-  const recordings = await GlossDictionary.findRecordings(message.word, message.recordings);
+/* Everything that could say this word, best first: a person in the chosen
+   accent, a natural voice in that accent, a person in another accent, and
+   only then the computer's basic voice. */
+async function soundsFor(word) {
   const { accent } = await GlossApi.getSettings();
-  return { accent, recording: GlossDictionary.pickRecording(recordings, accent) };
+  const [recordings, voice] = await Promise.all([GlossDictionary.findRecordings(word), findVoice(accent)]);
+  const exact = GlossDictionary.pickRecording(recordings, [accent]);
+  const other = GlossDictionary.pickRecording(recordings, accent === "uk" ? ["au", "any", "us"] : ["any", "uk", "au"]);
+  return [
+    exact && { kind: "recording", accent: exact.accent, url: exact.url },
+    voice && { kind: "natural", accent, voice },
+    other && { kind: "recording", accent: other.accent, url: other.url },
+    { kind: "voice", accent }
+  ].filter(Boolean);
 }
 
 async function stopAudio() {
@@ -85,18 +113,23 @@ async function stopAudio() {
 
 /* Answers when the sound has finished, so the button knows when to settle. */
 async function pronounce(message) {
-  const { accent, recording } = await findRecording(message);
+  const sounds = await soundsFor(message.word);
   await stopAudio();
-  if (recording) {
+  let failure = null;
+  for (const sound of sounds) {
     try {
-      await playRecording(recording.url, Boolean(message.slow));
-      return { kind: "recording", accent: recording.accent };
+      if (sound.url) {
+        await playRecording(sound.url, Boolean(message.slow));
+      } else {
+        await speak(message.word, sound.accent, Boolean(message.slow), sound.voice);
+      }
+      return { kind: sound.kind, accent: sound.accent };
     } catch (error) {
-      console.warn("[Gloss] recording failed, using the computer voice", error);
+      failure = error;
+      console.warn(`[Gloss] ${sound.kind} failed, trying the next`, error);
     }
   }
-  await speak(message.word, accent, Boolean(message.slow));
-  return { kind: "voice", accent };
+  throw failure;
 }
 
 async function sendLookupToFrame(tabId, frameId, text) {
@@ -155,8 +188,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case "gloss:lookup":
         return { data: await GlossDictionary.lookupWord(message.word) };
       case "gloss:audio-info": {
-        const { accent, recording } = await findRecording(message);
-        return recording ? { kind: "recording", accent: recording.accent } : { kind: "voice", accent };
+        const [{ kind, accent }] = await soundsFor(message.word);
+        return { kind, accent };
       }
       case "gloss:pronounce":
         return await pronounce(message);

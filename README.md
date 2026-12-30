@@ -4,7 +4,7 @@
 
 <h1 align="center">Gloss</h1>
 
-<p align="center">A free, open-source dictionary for Chrome. Right-click any word to hear it and read what it means in plain English, slang included.</p>
+<p align="center">A free, open-source dictionary for Chrome. Right-click any word to hear it and read what it means, slang included.</p>
 
 <p align="center">
   <a href="https://github.com/InsaneX-Dev/Gloss/releases/latest"><b>Download</b></a> ·
@@ -19,8 +19,8 @@
 ## What it does
 
 - **Define without leaving the page.** Select a word or phrase, right-click, choose **Define with Gloss**. The card opens next to your selection.
-- **Plain definitions.** Everyday words come from [Simple English Wiktionary](https://simple.wiktionary.org), written in full, simple sentences. [Open English WordNet](https://en-word.net) fills the gaps. The most useful meanings show first and the rest are one click away.
-- **Hear it.** Play a real recording in a US or UK accent, at normal or slow speed. The button shows how to say the word: *uh·**fem**·uh·ruhl*. If nobody has recorded a word, your computer's own voice reads it.
+- **Google's definitions.** Short, clear entries with examples and similar words, the same ones Google shows. If Google is busy or has no entry, [Open English WordNet](https://en-word.net) and [Wiktionary](https://en.wiktionary.org) step in. The most useful meanings show first and the rest are one click away.
+- **Hear it.** Play a real recording in a UK or US accent, at normal or slow speed. The button shows how to say the word: *uh·**fem**·uh·ruhl*. If nobody has recorded a word in your accent, your browser's natural voice reads it.
 - **Slang included.** Newer words like *aura farming*, *clanker* and *unc* are covered.
 - **Any form of a word.** Look up *ran* and Gloss explains *run*.
 - **Look up from the toolbar.** Type any word in the popup, or come back to the ones you saved.
@@ -72,7 +72,7 @@ Bug reports and pull requests are welcome. For anything bigger than a fix, open 
 
 ## Credits
 
-Definitions from [Simple English Wiktionary](https://simple.wiktionary.org) and [Wiktionary](https://en.wiktionary.org) (through [freedictionaryapi.com](https://freedictionaryapi.com)), available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [Open English WordNet](https://en-word.net), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recordings are by volunteers on [Wikimedia Commons](https://commons.wikimedia.org), each under the license on its file page.
+Definitions from Google, which licenses them from Oxford Languages, through an undocumented Google Translate address that may change or stop working. Also from [Wiktionary](https://en.wiktionary.org) (through [freedictionaryapi.com](https://freedictionaryapi.com)), available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [Open English WordNet](https://en-word.net), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Gloss is not affiliated with Google or Oxford. Recordings are by volunteers on [Wikimedia Commons](https://commons.wikimedia.org), each under the license on its file page.
 
 ## License
 

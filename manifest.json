@@ -5,7 +5,7 @@
   "description": "Plain definitions, pronunciation and slang for any word, right beside where you're reading.",
   "permissions": ["contextMenus", "storage", "activeTab", "scripting", "offscreen", "tts"],
   "host_permissions": [
-    "https://simple.wiktionary.org/*",
+    "https://translate.googleapis.com/*",
     "https://en-word.net/*",
     "https://freedictionaryapi.com/*",
     "https://en.wiktionary.org/*"

@@ -120,7 +120,7 @@
     els.list.querySelectorAll(".is-playing").forEach((other) => other.classList.remove("is-playing"));
     row.classList.add("is-playing");
     try {
-      await sendMessage("gloss:pronounce", { word: item.displayWord || item.word, recordings: item.recordings });
+      await sendMessage("gloss:pronounce", { word: item.displayWord || item.word });
     } catch (error) {
       console.warn("[Gloss] could not play", error);
     } finally {

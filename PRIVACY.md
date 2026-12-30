@@ -14,13 +14,14 @@ Only the word or phrase you ask Gloss to define (up to 50 characters), and only 
 
 That text is sent to:
 
-1. **Simple English Wiktionary** and **Wiktionary** (`simple.wiktionary.org`, `en.wiktionary.org`), run by the Wikimedia Foundation, for definitions and to find recordings. When you play a recording, it is loaded from `upload.wikimedia.org`.
-2. **Open English WordNet** (`en-word.net`), for definitions.
-3. **Free Dictionary API** (`freedictionaryapi.com`), for slang, word forms and pronunciation.
+1. **Google** (`translate.googleapis.com`), for definitions.
+2. **Wiktionary** (`en.wiktionary.org`), run by the Wikimedia Foundation, to find recordings. When you play a recording, it is loaded from `upload.wikimedia.org`.
+3. **Open English WordNet** (`en-word.net`), for definitions.
+4. **Free Dictionary API** (`freedictionaryapi.com`), for slang, word forms and pronunciation.
 
-If a word has no recording, or it can't be loaded, the voice installed in your browser or operating system reads it. Some browsers include voices that run online. If a word has no entry, **Search the web** opens a Google search for it, only if you click it.
+If a word has no recording in your accent, a voice in your browser reads it when you press Listen. In Chrome that is a Google voice, and in Edge a Microsoft voice. Both run online, so the word is sent to that company. If neither is available, the voice installed on your computer is used. If a word has no entry, **Search the web** opens a Google search for it, only if you click it.
 
-Dictionary requests are sent without cookies. Like any website you visit, these services can see the request itself, including your IP address and browser version, and their own policies apply: the [Wikimedia Foundation Privacy Policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy), [en-word.net](https://en-word.net/) and [freedictionaryapi.com](https://freedictionaryapi.com/).
+Dictionary requests are sent without cookies. Like any website you visit, these services can see the request itself, including your IP address and browser version, and their own policies apply: the [Google Privacy Policy](https://policies.google.com/privacy), the [Wikimedia Foundation Privacy Policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy), [en-word.net](https://en-word.net/) and [freedictionaryapi.com](https://freedictionaryapi.com/).
 
 ## What stays on your computer
 
@@ -43,10 +44,10 @@ Gloss reads the text you select when you ask for a definition, and where your po
 | `contextMenus` | Adds **Define with Gloss** to the right-click menu. |
 | `storage` | Keeps your word bank, settings and the definition cache on your computer. |
 | `offscreen` | Plays recordings in the background, because some websites block audio from elsewhere. |
-| `tts` | Reads a word aloud when it has no recording. |
+| `tts` | Reads a word aloud when it has no recording in your accent. |
 | `activeTab`, `scripting` | Shows the card in tabs that were already open before you installed Gloss. |
 | Access to all websites | Lets the card appear on any page, including embedded frames. |
-| `simple.wiktionary.org`, `en.wiktionary.org`, `en-word.net`, `freedictionaryapi.com` | The dictionaries Gloss asks for definitions and recordings. |
+| `translate.googleapis.com`, `en.wiktionary.org`, `en-word.net`, `freedictionaryapi.com` | The dictionaries Gloss asks for definitions and recordings. |
 
 ## Changes
 
